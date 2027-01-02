@@ -18,6 +18,8 @@ retro-computing emulators. The Atari 2600 and 7800 use it.
 - **Interval timer:** four dividers (1, 8, 64 and 1024). After it underflows
   it counts at the 1x rate, one step per CPU cycle, whatever the divider was.
 - **Status:** the timer underflow flag, which clears on a timer read or write.
+- **Mirrors:** a timer or status read ignores A1 and A4, so `$286` and `$296`
+  read the timer, and `$287` and `$297` read the status.
 
 The crate decodes the raw Atari 2600 address as the 6507 presents it, from
 A0-A4, A7, A9 and A12. The machine calls `tick` once per CPU cycle and
@@ -52,6 +54,7 @@ emulator; it is an implementation, not a measurement of hardware.
 |---|---|
 | RAM, wrapping, direction-register masking | No source named in the tests |
 | Timer countdown, all four dividers, post-underflow rate, reload | No source named in the tests |
+| Addresses that read the timer and the interrupt flag | Synertek, *Data Catalog*, 1979, SY6532 Table 1 |
 | INSTAT reading and the underflow flag | Stella's `M6532::peek` (named in a test comment and in the source) |
 
 No test here compares the crate with a real 6532. A source comment records
