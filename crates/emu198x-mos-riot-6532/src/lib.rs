@@ -39,6 +39,8 @@
 //! | $283  | R/W | SWBCNT | Port B DDR (1=output)          |
 //! | $284  | R   | INTIM  | Timer value                    |
 //! | $285  | R   | INSTAT | Timer status (bit 7=underflow, bit 6=PA7 flag) |
+//! | $286  | R   | INTIM  | Timer value again: reads ignore A1 and A4 |
+//! | $287  | R   | INSTAT | Timer status again                       |
 //! | $294  | W   | TIM1T  | Set timer ÷1 (1 tick/cycle)    |
 //! | $295  | W   | TIM8T  | Set timer ÷8                   |
 //! | $296  | W   | TIM64T | Set timer ÷64                  |
@@ -177,6 +179,12 @@ impl Riot6532 {
             0x02 => self.read_port_b(),
             // $283: SWBCNT — Port B DDR
             0x03 => self.ddr_b,
+            // With A2 high, only A0 chooses between the timer and the interrupt
+            // flag: A1 and A4 are "don't care" on a read (Synertek, *Data
+            // Catalog*, 1979, SY6532 Table 1). So $286, $294 and $296 also read
+            // INTIM, and $287, $295 and $297 also read INSTAT. *Astroblast*
+            // waits for the end of the frame at $297.
+            //
             // $284: INTIM — Timer value (reading clears the timer
             // underflow flag on real hardware, but does NOT touch
             // the prescaler or post-underflow state — those are
@@ -188,7 +196,7 @@ impl Riot6532 {
             // INTIM in a tight loop until it expires" idiom (Combat
             // and many others). Removing those resets is the
             // correct silicon behaviour.
-            0x04 => {
+            0x04 | 0x06 => {
                 self.underflow = false;
                 self.timer
             }
@@ -199,8 +207,7 @@ impl Riot6532 {
             // ~PA7Bit`). Games poll INSTAT for the underflow bit and expect it
             // to persist across reads (Starpath Supercharger titles rely on
             // this for their free-running frame sync).
-            0x05 => u8::from(self.underflow) << 7,
-            _ => 0,
+            _ => u8::from(self.underflow) << 7,
         }
     }
 
@@ -490,6 +497,31 @@ mod tests {
             0,
             "INTIM read cleared the timer flag"
         );
+    }
+
+    /// Synertek, *Data Catalog*, 1979, SY6532 Table 1: reading the timer needs
+    /// A2 = 1 and A0 = 0, reading the interrupt flag A2 = 1 and A0 = 1, and
+    /// neither depends on A1 or A4.
+    #[test]
+    fn timer_and_interrupt_flag_reads_ignore_a1_and_a4() {
+        for (intim, instat) in [
+            (0x0284, 0x0285),
+            (0x0286, 0x0287),
+            (0x0294, 0x0295),
+            (0x0296, 0x0297),
+        ] {
+            let mut riot = Riot6532::new();
+            riot.write(0x0294, 2);
+            assert_eq!(riot.read(intim), 2, "${intim:04X} reads the timer");
+            assert_eq!(riot.read(instat), 0, "${instat:04X} before the timeout");
+            for _ in 0..3 {
+                riot.tick();
+            }
+            assert_eq!(riot.read(instat), 0x80, "${instat:04X} after the timeout");
+            assert_eq!(riot.read(instat), 0x80, "reading the flag keeps it");
+            assert_eq!(riot.read(intim), 0xFF, "${intim:04X} after the timeout");
+            assert_eq!(riot.read(instat), 0, "reading the timer clears it");
+        }
     }
 
     #[test]
