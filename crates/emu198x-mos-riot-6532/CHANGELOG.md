@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2](https://github.com/emu198x/mos-riot-6532/compare/emu198x-mos-riot-6532-v0.1.1...emu198x-mos-riot-6532-v0.1.2) - 2027-01-02
+
+### Fixed
+
+- read the timer and its flag at every address that reaches them
+
 ## [0.1.1] - 2026-12-02
 
 ### Changed
